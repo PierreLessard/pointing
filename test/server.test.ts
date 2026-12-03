@@ -8,7 +8,7 @@ import { start } from '../server.ts';
 const person = (over: Partial<Person> = {}): Person => ({ id: 'a', name: 'Ann', observer: false, vote: null, online: true, ...over });
 
 test('clean keeps one short line of text', () => {
-  assert.equal(clean('  a\n\tb‮ c  ', 24), 'a b c');
+  assert.equal(clean('  a\n\tb\u202e c  ', 24), 'a b c');
   assert.equal(clean('x'.repeat(50), 24).length, 24);
   assert.equal(clean('👍🏽👍🏽👍🏽', 2), '👍🏽');
   assert.equal(clean(42, 24), '');
@@ -28,6 +28,29 @@ test('votes stay hidden until shown, and clear resets the round', () => {
   assert.equal(ann.vote, null);
 });
 
+test('hide turns the votes face down without clearing them', () => {
+  const room = newRoom();
+  const ann = person();
+  apply(room, ann, { type: 'vote', value: '5' });
+  apply(room, ann, { type: 'reveal' });
+  assert.equal(apply(room, ann, { type: 'hide' }), true);
+  assert.equal(room.revealed, false);
+  assert.equal(ann.vote, '5');
+});
+
+test('a room changes card sets, which starts a new round', () => {
+  const room = newRoom();
+  const ann = person();
+  room.people.set('t', ann);
+  apply(room, ann, { type: 'vote', value: '100' });
+  assert.equal(apply(room, ann, { type: 'deck', name: 'tshirt' }), true);
+  assert.equal(ann.vote, null);
+  assert.equal(apply(room, ann, { type: 'vote', value: '100' }), false); // not a T-shirt size
+  assert.equal(apply(room, ann, { type: 'vote', value: 'XL' }), true);
+  assert.equal(apply(room, ann, { type: 'deck', name: 'toString' }), false); // only real card sets
+  assert.deepEqual(snapshot(room).cards, ['XS', 'S', 'M', 'L', 'XL', 'XXL', '?', '☕']);
+});
+
 test('observers cannot vote', () => {
   const room = newRoom();
   const bo = person({ observer: true });
@@ -45,19 +68,23 @@ test('join, stream, vote and reveal over HTTP', async () => {
     fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { 'X-Token': token } : {}) }, body: JSON.stringify(body) });
 
   try {
-    const page = await fetch(`${base}/r/abcd1234`);
+    const fresh = await (await post('/api/new', {})).json();
+    assert.match(fresh.id, /^\d{6}$/);
+    assert.equal((await fetch(`${base}/r/abcd1234`)).status, 404); // codes are 6 digits
+
+    const page = await fetch(`${base}/r/482913`);
     assert.equal(page.status, 200);
     assert.match(page.headers.get('content-security-policy')!, /script-src 'self'/);
     assert.match(await page.text(), /\/app\.js\?v=/);
     assert.equal((await fetch(`${base}/r/../../etc/passwd`)).status, 404);
     assert.equal((await fetch(`${base}/server.ts`)).status, 404);
 
-    const ann = await (await post('/api/r/abcd1234/join', { name: 'Ann' })).json();
-    const bob = await (await post('/api/r/abcd1234/join', { name: 'Bob' })).json();
-    assert.equal((await post('/api/r/abcd1234/join', { name: '   ' })).status, 400);
+    const ann = await (await post('/api/r/482913/join', { name: 'Ann' })).json();
+    const bob = await (await post('/api/r/482913/join', { name: 'Bob' })).json();
+    assert.equal((await post('/api/r/482913/join', { name: '   ' })).status, 400);
 
     const ac = new AbortController();
-    const stream = await fetch(`${base}/api/r/abcd1234/events?token=${ann.token}`, { signal: ac.signal });
+    const stream = await fetch(`${base}/api/r/482913/events?token=${ann.token}`, { signal: ac.signal });
     assert.equal(stream.headers.get('content-type'), 'text/event-stream');
     const reader = stream.body!.pipeThrough(new TextDecoderStream()).getReader();
     const next = async () => {
@@ -69,18 +96,18 @@ test('join, stream, vote and reveal over HTTP', async () => {
     };
     assert.equal((await next()).people.length, 2);
 
-    assert.equal((await post('/api/r/abcd1234/act', { type: 'vote', value: '5' }, bob.token)).status, 204);
+    assert.equal((await post('/api/r/482913/act', { type: 'vote', value: '5' }, bob.token)).status, 204);
     let s = await next();
     while (!s.people.find((p: { id: string }) => p.id === bob.id).voted) s = await next();
     assert.equal(s.people.find((p: { id: string }) => p.id === bob.id).vote, null);
 
-    await post('/api/r/abcd1234/act', { type: 'reveal' }, ann.token);
+    await post('/api/r/482913/act', { type: 'reveal' }, ann.token);
     while (!s.revealed) s = await next();
     assert.equal(s.people.find((p: { id: string }) => p.id === bob.id).vote, '5');
 
     // a token only works in its own room
-    assert.equal((await post('/api/r/other-room/act', { type: 'clear' }, ann.token)).status, 404);
-    assert.equal((await fetch(`${base}/api/r/abcd1234/events?token=nope`)).status, 404);
+    assert.equal((await post('/api/r/111111/act', { type: 'clear' }, ann.token)).status, 404);
+    assert.equal((await fetch(`${base}/api/r/482913/events?token=nope`)).status, 404);
     ac.abort();
   } finally {
     server.closeAllConnections();

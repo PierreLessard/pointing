@@ -1,21 +1,26 @@
 // A room's state and the actions people take in it. Pure: no I/O, no timers. server.ts owns the rest.
 
-export const DECK = ['0', '½', '1', '2', '3', '5', '8', '13', '20', '40', '100', '?', '☕'];
+/** The card sets a room can use. Changing a room's set starts a new round. */
+export const DECKS: Record<string, string[]> = {
+  standard: ['0', '½', '1', '2', '3', '5', '8', '13', '20', '40', '100', '?', '☕'],
+  large: ['1', '3', '5', '8', '13', '20', '30', '40', '?', '☕'],
+  tshirt: ['XS', 'S', 'M', 'L', 'XL', 'XXL', '?', '☕'],
+};
 export const MAX_NAME = 24;
 export const MAX_STORY = 140;
 export const MAX_PEOPLE = 40;
-export const ROOM_ID = '[a-z0-9-]{4,32}';
+export const ROOM_ID = '[0-9]{6}';
 
 export type Person = { id: string; name: string; observer: boolean; vote: string | null; online: boolean };
 /** People are keyed by their secret token; only `id` is ever sent to other people. */
-export type Room = { story: string; revealed: boolean; people: Map<string, Person> };
+export type Room = { story: string; revealed: boolean; deck: string; people: Map<string, Person> };
 
-export const newRoom = (): Room => ({ story: '', revealed: false, people: new Map() });
+export const newRoom = (): Room => ({ story: '', revealed: false, deck: 'standard', people: new Map() });
 
 /** One line of plain text: control characters and line breaks become spaces, cut to `max` characters. */
 export function clean(v: unknown, max: number): string {
   if (typeof v !== 'string') return '';
-  const flat = v.replace(/[\p{Cc}\p{Zl}\p{Zp}‪-‮⁦-⁩]/gu, ' ').replace(/\s+/g, ' ').trim();
+  const flat = v.replace(/[\p{Cc}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]/gu, ' ').replace(/\s+/g, ' ').trim();
   return [...flat].slice(0, max).join('').trim();
 }
 
@@ -23,7 +28,7 @@ export function clean(v: unknown, max: number): string {
 export function apply(room: Room, person: Person, a: Record<string, unknown>): boolean {
   switch (a.type) {
     case 'vote': {
-      const v = a.value === null ? null : typeof a.value === 'string' && DECK.includes(a.value) ? a.value : undefined;
+      const v = a.value === null ? null : typeof a.value === 'string' && DECKS[room.deck]!.includes(a.value) ? a.value : undefined;
       if (v === undefined || person.observer || person.vote === v) return false;
       person.vote = v;
       return true;
@@ -32,10 +37,21 @@ export function apply(room: Room, person: Person, a: Record<string, unknown>): b
       if (room.revealed) return false;
       room.revealed = true;
       return true;
+    case 'hide':
+      if (!room.revealed) return false;
+      room.revealed = false;
+      return true;
     case 'clear':
       room.revealed = false;
       for (const p of room.people.values()) p.vote = null;
       return true;
+    case 'deck': {
+      if (typeof a.name !== 'string' || !Object.hasOwn(DECKS, a.name) || a.name === room.deck) return false;
+      room.deck = a.name;
+      room.revealed = false;
+      for (const p of room.people.values()) p.vote = null;
+      return true;
+    }
     case 'story': {
       const story = clean(a.text, MAX_STORY);
       if (story === room.story) return false;
@@ -54,11 +70,13 @@ export function apply(room: Room, person: Person, a: Record<string, unknown>): b
   return false;
 }
 
-/** What everyone in the room sees. Votes stay hidden (only "voted") until they're shown. */
+/** What everyone in the room sees. Votes stay hidden (only "voted") while they're face down. */
 export function snapshot(room: Room) {
   return {
     story: room.story,
     revealed: room.revealed,
+    deck: room.deck,
+    cards: DECKS[room.deck]!,
     people: [...room.people.values()].map((p) => ({
       id: p.id,
       name: p.name,

@@ -17,7 +17,10 @@
     <span>pointing</span>
   </a>
   <div class="right">
-    <button class="linkish" id="share" hidden>Copy link</button>
+    <button class="icon" id="gear" title="Cards" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 2.8h3.3l.5 2.6c.7.3 1.3.6 1.8 1.1l2.5-.9 1.7 2.9-2 1.7c.1.6.1 1.3 0 1.9l2 1.7-1.7 2.9-2.5-.9c-.5.5-1.1.8-1.8 1.1l-.5 2.6h-3.3l-.5-2.6c-.7-.3-1.3-.6-1.8-1.1l-2.5.9-1.7-2.9 2-1.7c-.1-.6-.1-1.3 0-1.9l-2-1.7 1.7-2.9 2.5.9c.5-.5 1.1-.8 1.8-1.1z"/><circle cx="12" cy="12" r="2.9"/></svg>
+      <span class="sr">Cards</span>
+    </button>
     <button class="icon" id="theme" title="Light or dark">
       <svg class="to-dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.8 3.6c-5 .6-8.4 5.4-7.4 10.3.9 4.6 5.6 7.4 10.1 6.2-1.6 1.6-3.9 2.4-6.3 2.2C7 21.9 3.3 17.6 3.6 12.4 3.9 7.6 7.8 3.6 12.6 3.3c1.1-.1 2.2.1 3.2.3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
       <svg class="to-light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 2.6v2.6M12 18.8v2.6M2.6 12.2h2.6M18.8 11.8h2.6M5.3 5.4l1.9 1.8M16.9 16.8l1.8 1.9M5.4 18.6l1.8-1.8M16.8 7.1l1.9-1.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
@@ -34,7 +37,7 @@
     <p class="sub">Estimate together, in the open. Start a session and send the link to your team.</p>
     <button id="start" class="wide-btn">Start a session</button>
     <form id="code-form" class="row join-code">
-      <input type="text" id="code" class="grow" placeholder="or paste a session link or code" autocomplete="off" spellcheck="false" aria-label="Session link or code">
+      <input type="text" id="code" class="grow" placeholder="or enter a 6-digit code" inputmode="numeric" autocomplete="off" spellcheck="false" aria-label="Session code or link">
       <button class="ghost">Join</button>
     </form>
   </section>
@@ -55,6 +58,8 @@
   </section>
 
   <section id="room" hidden>
+    <p class="session"><span class="muted">Session</span> <span id="room-code"></span>
+      <button class="linkish" id="share">Copy link</button></p>
     <div class="story">
       <label for="story">What are we pointing?</label>
       <input type="text" id="story" maxlength="140" placeholder="A story, a ticket, a link…" autocomplete="off">
@@ -64,7 +69,7 @@
     <p class="watching muted" id="watching" hidden>You're watching. <button class="linkish" id="vote-instead">Vote instead</button></p>
 
     <div class="actions">
-      <button id="reveal">Show votes</button>
+      <button id="reveal" aria-live="polite">Show votes</button>
       <button id="clear" class="ghost">Clear votes</button>
       <span class="status muted" id="status" role="status"></span>
     </div>
@@ -82,6 +87,15 @@
     </div>
   </section>
 </main>
+
+<dialog id="settings">
+  <form method="dialog">
+    <h2>Cards</h2>
+    <p class="small muted">Everyone in the session uses the same cards. Changing them starts a new round.</p>
+    <fieldset class="decks" id="decks"><legend class="sr">Card set</legend></fieldset>
+    <div class="row"><button value="done">Done</button></div>
+  </form>
+</dialog>
 
 <footer class="foot">
   Nothing is stored. Sessions live in memory and disappear when the last person leaves.

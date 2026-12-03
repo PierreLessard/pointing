@@ -3,7 +3,7 @@
 
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse, Server } from 'node:http';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { brotliCompressSync, gzipSync } from 'node:zlib';
 import { apply, clean, newRoom, snapshot, MAX_NAME, MAX_PEOPLE, ROOM_ID } from './room.ts';
@@ -214,6 +214,15 @@ const PAGE_PATH = new RegExp(`^/r/${ROOM_ID}$`);
 const EVENTS_PATH = new RegExp(`^/api/r/(${ROOM_ID})/events$`);
 const POST_PATH = new RegExp(`^/api/r/(${ROOM_ID})/(join|act)$`);
 
+/** A 6-digit code no open room is using. */
+function freeCode(): string | null {
+  for (let i = 0; i < 50; i++) {
+    const id = String(randomInt(1_000_000)).padStart(6, '0');
+    if (!rooms.has(id)) return id;
+  }
+  return null;
+}
+
 async function route(req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url ?? '/', 'http://localhost');
   const path = url.pathname;
@@ -229,6 +238,11 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     return json(res, 404, { error: 'not found' });
   }
 
+  if (req.method === 'POST' && path === '/api/new') {
+    if (!allow(ip)) return json(res, 429, { error: 'Slow down a little.' });
+    const id = rooms.size < LIMITS.rooms ? freeCode() : null;
+    return id ? json(res, 200, { id }) : json(res, 503, { error: 'Too many sessions right now. Try again in a bit.' });
+  }
   const m = req.method === 'POST' ? POST_PATH.exec(path) : null;
   if (!m) return json(res, req.method === 'POST' ? 404 : 405, { error: 'not found' });
   if (!allow(ip)) return json(res, 429, { error: 'Slow down a little.' });
