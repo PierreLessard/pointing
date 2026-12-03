@@ -38,17 +38,26 @@ test('hide turns the votes face down without clearing them', () => {
   assert.equal(ann.vote, '5');
 });
 
-test('a room changes card sets, which starts a new round', () => {
+test('a preset or an edited list replaces the cards and starts a new round', () => {
   const room = newRoom();
   const ann = person();
   room.people.set('t', ann);
   apply(room, ann, { type: 'vote', value: '100' });
-  assert.equal(apply(room, ann, { type: 'deck', name: 'tshirt' }), true);
+  assert.equal(apply(room, ann, { type: 'preset', name: 'tshirt' }), true);
   assert.equal(ann.vote, null);
-  assert.equal(apply(room, ann, { type: 'vote', value: '100' }), false); // not a T-shirt size
+  assert.equal(apply(room, ann, { type: 'vote', value: '100' }), false); // not a card any more
   assert.equal(apply(room, ann, { type: 'vote', value: 'XL' }), true);
-  assert.equal(apply(room, ann, { type: 'deck', name: 'toString' }), false); // only real card sets
-  assert.deepEqual(snapshot(room).cards, ['XS', 'S', 'M', 'L', 'XL', 'XXL', '?', '☕']);
+  assert.equal(apply(room, ann, { type: 'preset', name: 'toString' }), false); // only real presets
+  assert.equal(snapshot(room).preset, 'tshirt');
+
+  assert.equal(apply(room, ann, { type: 'cards', cards: ['1', '2', '4', '?'] }), true);
+  assert.equal(snapshot(room).preset, 'custom');
+  assert.equal(apply(room, ann, { type: 'cards', cards: ['1'] }), false); // at least two
+  assert.equal(apply(room, ann, { type: 'cards', cards: ['1', '1'] }), false); // distinct
+  assert.equal(apply(room, ann, { type: 'cards', cards: ['1', ' '] }), false); // not blank
+  assert.equal(apply(room, ann, { type: 'cards', cards: Array.from({ length: 21 }, (_, i) => String(i)) }), false);
+  apply(room, ann, { type: 'cards', cards: ['1', 'toolong'] });
+  assert.deepEqual(room.cards, ['1', 'tool']); // cut to 4 characters
 });
 
 test('observers cannot vote', () => {

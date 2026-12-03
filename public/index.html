@@ -88,13 +88,27 @@
   </section>
 </main>
 
-<dialog id="settings">
-  <form method="dialog">
-    <h2>Cards</h2>
-    <p class="small muted">Everyone in the session uses the same cards. Changing them starts a new round.</p>
-    <fieldset class="decks" id="decks"><legend class="sr">Card set</legend></fieldset>
-    <div class="row"><button value="done">Done</button></div>
+<dialog id="settings" aria-labelledby="settings-title">
+  <h2 id="settings-title">Cards</h2>
+  <p class="small muted">Everyone in the session plays with these. Changing them starts a new round.</p>
+
+  <label for="preset">Preset</label>
+  <select id="preset">
+    <option value="standard">Standard · 0 to 100</option>
+    <option value="large">Large · 1 to 40</option>
+    <option value="tshirt">T-shirt sizes</option>
+    <option value="custom" disabled>Custom</option>
+  </select>
+
+  <p class="label" id="chips-label">In the deck</p>
+  <ul class="chips" id="chips" aria-labelledby="chips-label"></ul>
+  <form class="add-card" id="add-form">
+    <input type="text" id="add-card" maxlength="4" placeholder="New card, e.g. 21" autocomplete="off" aria-label="New card">
+    <button class="ghost">Add</button>
   </form>
+  <p class="msg err" id="cards-err" hidden></p>
+
+  <div class="row dialog-end"><button type="button" id="settings-done">Done</button></div>
 </dialog>
 
 <footer class="foot">

@@ -4,12 +4,8 @@ const root = document.documentElement;
 const store = (s, k, v) => { try { if (v === undefined) return s.getItem(k); s.setItem(k, v); } catch { return null; } };
 root.dataset.theme = store(localStorage, 'pointing_theme') === 'dark' ? 'dark' : 'light'; // day mode unless picked
 
-// The card sets, for the settings dialog. The server has the same list and decides what's valid.
-const DECKS = [
-  ['standard', 'Standard', ['0', '½', '1', '2', '3', '5', '8', '13', '20', '40', '100', '?', '☕']],
-  ['large', 'Large', ['1', '3', '5', '8', '13', '20', '30', '40', '?', '☕']],
-  ['tshirt', 'T-shirt', ['XS', 'S', 'M', 'L', 'XL', 'XXL', '?', '☕']],
-];
+const SPECIAL = ['?', '☕']; // "not sure" and "need a break": always last, never averaged
+const num = (v) => (v === '½' ? 0.5 : /^\d+(\.\d+)?$/.test(v) ? Number(v) : NaN);
 const $ = (id) => document.getElementById(id);
 // A cup of tea in ink, for the "need a break" card.
 const CUP = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5h12.5c0 4.6-2.6 8-6.25 8s-6.25-3.4-6.25-8z"/><path d="M17 12.2c1.9-.4 3 .5 2.8 1.8-.2 1.4-1.6 2.1-3.4 1.7"/><path d="M5.5 21h11"/><path d="M9 3.6c-.8.9.8 1.7 0 2.8M12.6 3c-.8.9.8 1.7 0 2.8"/></svg>';
@@ -185,20 +181,20 @@ function setupRoom() {
   $('room-code').textContent = `${room.slice(0, 3)} ${room.slice(3)}`;
   $('gear').hidden = false;
   $('gear').onclick = () => {
-    paintDecks();
+    cardsError('');
+    paintSettings();
     $('settings').showModal();
   };
-  // A click on the backdrop closes it. (A block body: an onclick returning false would cancel the radios' clicks.)
+  $('settings-done').onclick = () => $('settings').close();
+  // A click on the backdrop closes it. (A block body: an onclick returning false would cancel clicks inside.)
   $('settings').addEventListener('click', (e) => {
     if (e.target === $('settings')) $('settings').close();
   });
-  for (const [key, label, cards] of DECKS) {
-    const input = h('input');
-    Object.assign(input, { type: 'radio', name: 'deck', value: key });
-    input.onchange = () => act({ type: 'deck', name: key });
-    const preview = h('span', 'deck-cards', ...cards.map((v) => h('span', '', face(v))));
-    $('decks').append(h('label', 'deck-option', input, h('span', 'deck-name', label), preview));
-  }
+  $('preset').onchange = () => act({ type: 'preset', name: $('preset').value });
+  $('add-form').onsubmit = (e) => {
+    e.preventDefault();
+    addCard($('add-card').value.trim());
+  };
   $('share').onclick = async () => {
     try {
       await navigator.clipboard.writeText(location.origin + location.pathname);
@@ -251,8 +247,60 @@ function buildDeck(cards) {
   );
 }
 
-function paintDecks() {
-  for (const input of $('decks').querySelectorAll('input')) input.checked = input.value === state?.deck;
+// ---- the card settings
+
+const cardsError = (text) => {
+  $('cards-err').textContent = text;
+  $('cards-err').hidden = !text;
+};
+
+/** Numbers go in order among the numbers, words before ? and the cup, ? before the cup. */
+function withCard(cards, v) {
+  const out = [...cards];
+  let at = v === '☕' ? out.length : out.findIndex((c) => (v === '?' ? c === '☕' : SPECIAL.includes(c)));
+  if (at < 0) at = out.length;
+  if (Number.isFinite(num(v))) {
+    const after = out.findIndex((c) => num(c) > num(v));
+    if (after >= 0 && after < at) at = after;
+  }
+  out.splice(at, 0, v);
+  return out;
+}
+
+function addCard(v) {
+  if (!v) return $('add-card').focus();
+  if (state.cards.includes(v)) return cardsError(`${v} is already in the deck.`);
+  if (state.cards.length >= 20) return cardsError('A deck holds 20 cards at most.');
+  cardsError('');
+  $('add-card').value = '';
+  act({ type: 'cards', cards: withCard(state.cards, v) });
+}
+
+function removeCard(v) {
+  if (state.cards.length <= 2) return cardsError('Keep at least two cards.');
+  cardsError('');
+  act({ type: 'cards', cards: state.cards.filter((c) => c !== v) });
+}
+
+function paintSettings() {
+  $('preset').value = state.preset;
+  const chips = state.cards.map((v) => {
+    const x = h('button', 'chip-x', '×');
+    x.type = 'button';
+    x.title = 'Remove';
+    x.setAttribute('aria-label', `Remove ${v === '☕' ? 'the break card' : v === '?' ? 'the not-sure card' : v}`);
+    x.onclick = () => removeCard(v);
+    return h('li', 'chip', h('span', 'chip-face', face(v)), x);
+  });
+  // ? and the cup can't be typed easily: offer them back when they've been removed.
+  for (const v of SPECIAL.filter((c) => !state.cards.includes(c))) {
+    const b = h('button', 'chip-add', '+ ', face(v));
+    b.type = 'button';
+    b.setAttribute('aria-label', v === '☕' ? 'Add the break card' : 'Add the not-sure card');
+    b.onclick = () => addCard(v);
+    chips.push(h('li', 'chip ghost-chip', b));
+  }
+  $('chips').replaceChildren(...chips);
 }
 
 function paintDeck(observer) {
@@ -270,7 +318,7 @@ function render() {
   if (revealed && mine?.vote) myVote = mine.vote;
   buildDeck(state.cards);
   paintDeck(!!mine?.observer);
-  if ($('settings').open) paintDecks();
+  if ($('settings').open) paintSettings();
   $('watching').hidden = !mine?.observer;
   if (document.activeElement !== $('story') && !storyTimer) $('story').value = state.story;
   document.title = state.story ? `${state.story} · pointing` : 'pointing';
@@ -307,8 +355,9 @@ function progress(voters, voted) {
 function result(voters, cards) {
   const votes = voters.map((p) => p.vote).filter(Boolean);
   if (!votes.length) return [h('p', 'progress', 'No votes this round.')];
-  const nums = votes.map((v) => (v === '½' ? 0.5 : Number(v))).filter((n) => Number.isFinite(n));
-  const sized = cards.some((v) => /^X|^[SML]$/.test(v)); // T-shirt sizes have no average
+  const nums = votes.map(num).filter((n) => Number.isFinite(n));
+  // Sizes and other words have no average: show the most picked card instead.
+  const sized = votes.some((v) => !SPECIAL.includes(v) && !Number.isFinite(num(v)));
   const agreed = votes.length > 1 && votes.every((v) => v === votes[0]);
 
   const counts = new Map();
