@@ -170,7 +170,8 @@ select option { color: #2b2925; background: #faf8f3; }
 .vote { margin-left: auto; flex: none; display: grid; place-items: center; min-width: 30px; height: 40px; padding: 0 4px; font-size: 16px;
   border: 1.5px dashed var(--line-2); border-radius: 5px 3px 5px 3px; color: var(--muted); }
 .vote.in { border-style: solid; border-color: var(--ink); background: var(--ink); }
-.vote.shown { border-style: solid; border-color: var(--ink); background: var(--card); color: var(--ink); animation: flip .35s ease both; }
+.vote.shown { border-style: solid; border-color: var(--ink); background: var(--card); color: var(--ink); }
+.vote.flip { animation: flip .35s ease both; } /* only a card that just turned over or changed */
 .vote.none { border: 0; width: auto; font-size: 13px; font-family: inherit; }
 @keyframes flip { from { transform: rotateY(90deg); } to { transform: none; } }
 
@@ -180,7 +181,8 @@ select option { color: #2b2925; background: #faf8f3; }
 .avg-label { color: var(--muted); font-size: 13px; letter-spacing: .06em; text-transform: lowercase; }
 .seal { display: inline-grid; place-items: center; width: 62px; height: 62px; margin-left: auto; color: var(--accent);
   border: 2.5px solid var(--accent); border-radius: 6px 9px 7px 8px; transform: rotate(-8deg); font-size: 13px; font-style: italic;
-  line-height: 1.05; text-align: center; letter-spacing: .04em; animation: stamp .3s ease-out both; }
+  line-height: 1.05; text-align: center; letter-spacing: .04em; }
+.seal.stamp { animation: stamp .3s ease-out both; }
 @keyframes stamp { from { transform: rotate(-8deg) scale(1.6); opacity: 0; } }
 .dist { list-style: none; margin: 18px 0 0; padding: 0; }
 .dist li { display: grid; grid-template-columns: 38px 1fr 26px; gap: 10px; align-items: center; padding: 3px 0; }

@@ -29,6 +29,9 @@ let myVote = null;
 let retry = 1000;
 let editing = false;
 let storyTimer = null;
+// What each face-up card showed last time, so only a card that changes flips (not the whole table).
+let shownBefore = new Map();
+let agreedBefore = false;
 
 document.addEventListener('DOMContentLoaded', () => {
   $('theme').onclick = () => {
@@ -337,12 +340,15 @@ function render() {
     ...order.map((p) => {
       let card;
       if (p.observer) card = h('span', 'vote none', 'watching');
-      else if (revealed && p.vote) card = h('span', 'vote shown', face(p.vote));
+      else if (revealed && p.vote) card = h('span', shownBefore.get(p.id) === p.vote ? 'vote shown' : 'vote shown flip', face(p.vote));
       else card = h('span', p.voted ? 'vote in' : 'vote');
       card.setAttribute('aria-label', p.observer ? 'watching' : revealed ? `voted ${p.vote ?? 'nothing'}` : p.voted ? 'voted' : 'thinking');
       return h('li', p.online ? '' : 'away', h('span', 'name', p.name), p.id === me && h('span', 'tag', 'you'), !p.online && h('span', 'tag', 'away'), card);
     }),
   );
+
+  shownBefore = new Map(revealed ? people.filter((p) => p.vote).map((p) => [p.id, p.vote]) : []);
+  if (!revealed) agreedBefore = false; // showing them again stamps again
 
   $('result').replaceChildren(...(revealed ? result(voters, state.cards) : progress(voters, voted)));
 }
@@ -364,7 +370,8 @@ function result(voters, cards) {
   const counts = new Map();
   for (const v of votes) counts.set(v, (counts.get(v) || 0) + 1);
   const most = Math.max(...counts.values());
-  const rows = [...counts].sort((a, b) => b[1] - a[1] || cards.indexOf(a[0]) - cards.indexOf(b[0]));
+  // In deck order, so a changed vote moves a bar's length, never the rows.
+  const rows = [...counts].sort((a, b) => cards.indexOf(a[0]) - cards.indexOf(b[0]));
   const dist = h('ul', 'dist', ...rows.map(([v, n]) => {
     const bar = h('span', 'bar');
     bar.style.width = `${(n / most) * 100}%`;
@@ -376,7 +383,8 @@ function result(voters, cards) {
   else if (nums.length) big = String(Math.round((nums.reduce((a, b) => a + b, 0) / nums.length) * 10) / 10);
   const head = h('div', 'avg-row',
     h('div', '', h('div', 'avg', big), h('div', 'avg-label', sized ? 'most picked' : 'average')),
-    agreed && Object.assign(h('span', 'seal', 'agreed'), { title: 'Everyone agrees' }),
+    agreed && Object.assign(h('span', agreedBefore ? 'seal' : 'seal stamp'), { title: 'Everyone agrees', textContent: 'agreed' }),
   );
+  agreedBefore = agreed;
   return [head, dist];
 }
