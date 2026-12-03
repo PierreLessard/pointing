@@ -156,6 +156,9 @@ select option { color: #2b2925; background: #faf8f3; }
 .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 26px; }
 .actions button { margin: 0; }
 .status { font-size: 14px; }
+.actions .cards-link { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 6px 2px; }
+.cards-link svg { width: 17px; height: 17px; transition: transform .3s ease; }
+.cards-link:hover svg { transform: rotate(45deg); }
 
 /* the table of people */
 .people { list-style: none; margin: 0; padding: 0; }

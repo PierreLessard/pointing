@@ -180,7 +180,8 @@ function setupRoom() {
   $('vote-instead').onclick = () => act({ type: 'profile', name: state.people.find((p) => p.id === me).name, observer: false });
   $('room-code').textContent = `${room.slice(0, 3)} ${room.slice(3)}`;
   $('gear').hidden = false;
-  $('gear').onclick = () => {
+  // The header gear and the Cards link under the deck open the same settings.
+  $('gear').onclick = $('edit-cards').onclick = () => {
     cardsError('');
     paintSettings();
     $('settings').showModal();
