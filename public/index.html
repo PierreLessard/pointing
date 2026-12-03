@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Pointing poker for your team. Free, open source, and nothing is stored.">
+<title>pointing</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">
+    <svg class="mark" viewBox="0 0 40 42" aria-hidden="true"><filter id="ink" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="1.4" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale=".6"/></filter><g filter="url(#ink)" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"><rect class="back" x="5" y="10" width="18" height="26" rx="2.6" transform="rotate(-13 14 23)" stroke-width="1.6"/><rect class="front" x="15" y="6" width="19" height="28" rx="2.6" transform="rotate(8 24.5 20)" stroke-width="1.9"/><path d="M19.6 37.6c4.2.9 9.6.6 14-.8" fill="none" stroke-width="1.2"/></g><circle class="dot" cx="24.6" cy="20.2" r="3.4"/></svg>
+    <span>pointing</span>
+  </a>
+  <div class="right">
+    <button class="linkish" id="share" hidden>Copy link</button>
+    <button class="icon" id="theme" title="Light or dark">
+      <svg class="to-dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.8 3.6c-5 .6-8.4 5.4-7.4 10.3.9 4.6 5.6 7.4 10.1 6.2-1.6 1.6-3.9 2.4-6.3 2.2C7 21.9 3.3 17.6 3.6 12.4 3.9 7.6 7.8 3.6 12.6 3.3c1.1-.1 2.2.1 3.2.3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+      <svg class="to-light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 2.6v2.6M12 18.8v2.6M2.6 12.2h2.6M18.8 11.8h2.6M5.3 5.4l1.9 1.8M16.9 16.8l1.8 1.9M5.4 18.6l1.8-1.8M16.8 7.1l1.9-1.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      <span class="sr">Light or dark</span>
+    </button>
+  </div>
+</header>
+
+<main>
+  <noscript><div class="card narrow"><p>pointing needs JavaScript to keep everyone's cards in sync.</p></div></noscript>
+
+  <section id="home" class="card narrow" hidden>
+    <h1>Pointing poker</h1>
+    <p class="sub">Estimate together, in the open. Start a session and send the link to your team.</p>
+    <button id="start" class="wide-btn">Start a session</button>
+    <form id="code-form" class="row join-code">
+      <input type="text" id="code" class="grow" placeholder="or paste a session link or code" autocomplete="off" spellcheck="false" aria-label="Session link or code">
+      <button class="ghost">Join</button>
+    </form>
+  </section>
+
+  <section id="join" class="card narrow" hidden>
+    <h1 id="join-title">Join the session</h1>
+    <p class="sub" id="join-sub">Pick a name your team will recognise.</p>
+    <form id="join-form">
+      <label for="name">Your name</label>
+      <input type="text" id="name" maxlength="24" autocomplete="nickname" required>
+      <label class="check"><input type="checkbox" id="observer"> Just watching (no vote)</label>
+      <p class="msg err" id="join-err" hidden></p>
+      <div class="row">
+        <button id="join-btn">Join</button>
+        <button type="button" class="ghost" id="join-cancel" hidden>Cancel</button>
+      </div>
+    </form>
+  </section>
+
+  <section id="room" hidden>
+    <div class="story">
+      <label for="story">What are we pointing?</label>
+      <input type="text" id="story" maxlength="140" placeholder="A story, a ticket, a link…" autocomplete="off">
+    </div>
+
+    <div class="deck" id="deck" role="group" aria-label="Your vote"></div>
+    <p class="watching muted" id="watching" hidden>You're watching. <button class="linkish" id="vote-instead">Vote instead</button></p>
+
+    <div class="actions">
+      <button id="reveal">Show votes</button>
+      <button id="clear" class="ghost">Clear votes</button>
+      <span class="status muted" id="status" role="status"></span>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Table</h2>
+        <ul class="people" id="people"></ul>
+        <p class="small"><button class="linkish" id="edit">Change name or role</button></p>
+      </div>
+      <div class="card">
+        <h2>Result</h2>
+        <div id="result"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  Nothing is stored. Sessions live in memory and disappear when the last person leaves.
+  <a href="https://github.com/PierreLessard/pointing">Source</a>
+</footer>
+</body>
+</html>

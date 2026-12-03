@@ -1,0 +1,89 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import type { AddressInfo } from 'node:net';
+import { apply, clean, newRoom, snapshot } from '../room.ts';
+import type { Person } from '../room.ts';
+import { start } from '../server.ts';
+
+const person = (over: Partial<Person> = {}): Person => ({ id: 'a', name: 'Ann', observer: false, vote: null, online: true, ...over });
+
+test('clean keeps one short line of text', () => {
+  assert.equal(clean('  a\n\tb‮ c  ', 24), 'a b c');
+  assert.equal(clean('x'.repeat(50), 24).length, 24);
+  assert.equal(clean('👍🏽👍🏽👍🏽', 2), '👍🏽');
+  assert.equal(clean(42, 24), '');
+});
+
+test('votes stay hidden until shown, and clear resets the round', () => {
+  const room = newRoom();
+  const ann = person();
+  room.people.set('t', ann);
+  assert.equal(apply(room, ann, { type: 'vote', value: '8' }), true);
+  assert.equal(apply(room, ann, { type: 'vote', value: '7' }), false); // not in the deck
+  assert.deepEqual(snapshot(room).people[0], { id: 'a', name: 'Ann', observer: false, online: true, voted: true, vote: null });
+  apply(room, ann, { type: 'reveal' });
+  assert.equal(snapshot(room).people[0]!.vote, '8');
+  apply(room, ann, { type: 'clear' });
+  assert.equal(room.revealed, false);
+  assert.equal(ann.vote, null);
+});
+
+test('observers cannot vote', () => {
+  const room = newRoom();
+  const bo = person({ observer: true });
+  assert.equal(apply(room, bo, { type: 'vote', value: '3' }), false);
+  const cy = person({ vote: '5' });
+  apply(room, cy, { type: 'profile', name: 'Cy', observer: true });
+  assert.equal(cy.vote, null);
+});
+
+test('join, stream, vote and reveal over HTTP', async () => {
+  const server = start(0, '127.0.0.1');
+  await new Promise((ok) => server.once('listening', ok));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const post = (path: string, body: object, token?: string) =>
+    fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { 'X-Token': token } : {}) }, body: JSON.stringify(body) });
+
+  try {
+    const page = await fetch(`${base}/r/abcd1234`);
+    assert.equal(page.status, 200);
+    assert.match(page.headers.get('content-security-policy')!, /script-src 'self'/);
+    assert.match(await page.text(), /\/app\.js\?v=/);
+    assert.equal((await fetch(`${base}/r/../../etc/passwd`)).status, 404);
+    assert.equal((await fetch(`${base}/server.ts`)).status, 404);
+
+    const ann = await (await post('/api/r/abcd1234/join', { name: 'Ann' })).json();
+    const bob = await (await post('/api/r/abcd1234/join', { name: 'Bob' })).json();
+    assert.equal((await post('/api/r/abcd1234/join', { name: '   ' })).status, 400);
+
+    const ac = new AbortController();
+    const stream = await fetch(`${base}/api/r/abcd1234/events?token=${ann.token}`, { signal: ac.signal });
+    assert.equal(stream.headers.get('content-type'), 'text/event-stream');
+    const reader = stream.body!.pipeThrough(new TextDecoderStream()).getReader();
+    const next = async () => {
+      for (;;) {
+        const { value } = await reader.read();
+        const data = value!.split('\n').find((l) => l.startsWith('data: '));
+        if (data) return JSON.parse(data.slice(6));
+      }
+    };
+    assert.equal((await next()).people.length, 2);
+
+    assert.equal((await post('/api/r/abcd1234/act', { type: 'vote', value: '5' }, bob.token)).status, 204);
+    let s = await next();
+    while (!s.people.find((p: { id: string }) => p.id === bob.id).voted) s = await next();
+    assert.equal(s.people.find((p: { id: string }) => p.id === bob.id).vote, null);
+
+    await post('/api/r/abcd1234/act', { type: 'reveal' }, ann.token);
+    while (!s.revealed) s = await next();
+    assert.equal(s.people.find((p: { id: string }) => p.id === bob.id).vote, '5');
+
+    // a token only works in its own room
+    assert.equal((await post('/api/r/other-room/act', { type: 'clear' }, ann.token)).status, 404);
+    assert.equal((await fetch(`${base}/api/r/abcd1234/events?token=nope`)).status, 404);
+    ac.abort();
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});

@@ -1,0 +1,7 @@
+[tools]
+node = "26"
+
+[tasks.dev]
+run = "node --watch server.ts"
+[tasks.test]
+run = "npm test"
