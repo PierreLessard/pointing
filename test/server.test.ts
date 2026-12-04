@@ -129,14 +129,27 @@ test('join, stream, vote and reveal over HTTP', async () => {
     assert.equal((await fetch(`${base}/api/r/482913/events?token=nope`)).status, 404);
     ac.abort();
 
-    // whoever starts a session picks its preset; later joiners can't change it that way
-    const cat = await (await post('/api/r/222222/join', { name: 'Cat', preset: 'tshirt' })).json();
-    await post('/api/r/222222/join', { name: 'Dan', preset: 'large' });
+    // whoever starts a session brings its cards, any valid list; later joiners can't change them that way
+    const cat = await (await post('/api/r/222222/join', { name: 'Cat', cards: ['XS', 'S', 'M', 'L', 'XL', 'XXL', '?', '☕'] })).json();
+    await post('/api/r/222222/join', { name: 'Dan', cards: ['1', '2'] });
     const ac2 = new AbortController();
     const first = await fetch(`${base}/api/r/222222/events?token=${cat.token}`, { signal: ac2.signal });
     const text = (await first.body!.pipeThrough(new TextDecoderStream()).getReader().read()).value!;
     assert.equal(JSON.parse(text.split('\n').find((l) => l.startsWith('data: '))!.slice(6)).preset, 'tshirt');
     ac2.abort();
+
+    // a custom list works the same; one that isn't a valid deck falls back to the standard cards
+    const first3 = async (id: string, cards: unknown) => {
+      const t = (await (await post(`/api/r/${id}/join`, { name: 'Eve', cards })).json()).token;
+      const ac3 = new AbortController();
+      const res = await fetch(`${base}/api/r/${id}/events?token=${t}`, { signal: ac3.signal });
+      const body = (await res.body!.pipeThrough(new TextDecoderStream()).getReader().read()).value!;
+      ac3.abort();
+      return JSON.parse(body.split('\n').find((l) => l.startsWith('data: '))!.slice(6));
+    };
+    const custom = await first3('333333', ['1', '2', '4', '?']);
+    assert.deepEqual([custom.cards, custom.preset], [['1', '2', '4', '?'], 'custom']);
+    assert.equal((await first3('444444', ['1', '1'])).preset, 'standard');
   } finally {
     server.closeAllConnections();
     server.close();

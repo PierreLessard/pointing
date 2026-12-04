@@ -34,6 +34,8 @@ let myVote = null;
 let retry = 1000;
 let editing = false;
 let storyTimer = null;
+// When we last changed the deck: a new card list soon after is ours, kept for the next session we start.
+let savingDeck = 0;
 // What each face-up card showed last time, so only a card that changes flips (not the whole table).
 let shownBefore = new Map();
 let agreedBefore = false;
@@ -110,8 +112,8 @@ async function submitJoin(e) {
     return state ? render() : show('room');
   }
   $('join-btn').disabled = true;
-  const preset = store(sessionStorage, 'pointing_started') === room ? store(localStorage, 'pointing_preset') : null;
-  const r = await post(`/api/r/${room}/join`, { name, observer, ...(preset ? { preset } : {}) });
+  const cards = store(sessionStorage, 'pointing_started') === room ? savedCards() : null;
+  const r = await post(`/api/r/${room}/join`, { name, observer, ...(cards ? { cards } : {}) });
   $('join-btn').disabled = false;
   if (!r.ok) return showJoin(r.error);
   seat(r);
@@ -168,7 +170,12 @@ function connect() {
   es = new EventSource(`/api/r/${room}/events?token=${encodeURIComponent(token)}`);
   es.onmessage = (e) => {
     retry = 1000;
+    const before = state?.cards.join('\n');
     state = JSON.parse(e.data);
+    if (Date.now() - savingDeck < 5000 && before !== undefined && state.cards.join('\n') !== before) {
+      savingDeck = 0;
+      store(localStorage, 'pointing_cards', JSON.stringify(state.cards));
+    }
     if (!editing) render();
   };
   es.onerror = () => {
@@ -205,10 +212,7 @@ function setupRoom() {
   $('settings').addEventListener('click', (e) => {
     if (e.target === $('settings')) $('settings').close();
   });
-  $('preset').onchange = () => {
-    store(localStorage, 'pointing_preset', $('preset').value); // the next session we start uses it too
-    act({ type: 'preset', name: $('preset').value });
-  };
+  $('preset').onchange = () => changeDeck({ type: 'preset', name: $('preset').value });
   $('add-form').onsubmit = (e) => {
     e.preventDefault();
     addCard($('add-card').value.trim());
@@ -291,13 +295,29 @@ function addCard(v) {
   if (state.cards.length >= 20) return cardsError('A deck holds 20 cards at most.');
   cardsError('');
   $('add-card').value = '';
-  act({ type: 'cards', cards: withCard(state.cards, v) });
+  changeDeck({ type: 'cards', cards: withCard(state.cards, v) });
 }
 
 function removeCard(v) {
   if (state.cards.length <= 2) return cardsError('Keep at least two cards.');
   cardsError('');
-  act({ type: 'cards', cards: state.cards.filter((c) => c !== v) });
+  changeDeck({ type: 'cards', cards: state.cards.filter((c) => c !== v) });
+}
+
+/** A deck change of ours: whatever cards it lands on are remembered for the next session we start. */
+function changeDeck(a) {
+  savingDeck = Date.now();
+  act(a);
+}
+
+/** The cards we used last, if any. The server checks them again. */
+function savedCards() {
+  try {
+    const cards = JSON.parse(store(localStorage, 'pointing_cards') || 'null');
+    return Array.isArray(cards) && cards.every((c) => typeof c === 'string') ? cards : null;
+  } catch {
+    return null;
+  }
 }
 
 function paintSettings() {
