@@ -9,8 +9,8 @@
     "node": ">=26"
   },
   "scripts": {
-    "start": "node server.ts",
-    "dev": "node --watch server.ts",
+    "start": "node server/index.ts",
+    "dev": "node --watch server/index.ts",
     "test": "node --test test/*.test.ts",
     "check": "tsc"
   },

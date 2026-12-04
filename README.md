@@ -6,9 +6,9 @@ Pointing poker, at [pointing.plessard.dev](https://pointing.plessard.dev). Nothi
 
 I tried to make it as simple as possible so user session are just a random secret token, kept in `sessionStorage`. Room code in the URL is the only way in
 
-- `server.ts` serves the page, takes actions as small json POSTs and pushes each room's state to open tab over server-sent events
-- `room.ts` is a room's state and the actions (vote, show, clear, set the story, change name or role)
-- `public/` one HTML file, one stylesheet, one script, no framework
+- `server/index.ts` serves the page, takes actions as small json POSTs and pushes each room's state to open tab over server-sent events
+- `server/room.ts` is a room's state and the actions (vote, show, clear, set the story, change name or role)
+- `web/` one HTML file, one stylesheet, one script, no framework
 
 ## locally running
 

@@ -44,7 +44,7 @@ const HEADERS = {
 };
 
 type Asset = { type: string; body: Buffer; br: Buffer; gz: Buffer; etag: string; immutable: boolean };
-const read = (f: string) => readFileSync(new URL(`./public/${f}`, import.meta.url));
+const read = (f: string) => readFileSync(new URL(`../web/${f}`, import.meta.url));
 const hash = (b: Buffer | string) => createHash('sha256').update(b).digest('base64url').slice(0, 12);
 const asset = (body: Buffer, type: string, immutable: boolean): Asset => ({
   type, body, immutable, br: brotliCompressSync(body), gz: gzipSync(body), etag: `"${hash(body)}"`,

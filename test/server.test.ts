@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
-import { apply, clean, newRoom, snapshot } from '../room.ts';
-import type { Person } from '../room.ts';
-import { limitKey, start } from '../server.ts';
+import { apply, clean, newRoom, snapshot } from '../server/room.ts';
+import type { Person } from '../server/room.ts';
+import { limitKey, start } from '../server/index.ts';
 
 const person = (over: Partial<Person> = {}): Person => ({ id: 'a', name: 'Ann', observer: false, vote: null, online: true, ...over });
 
@@ -95,7 +95,8 @@ test('join, stream, vote and reveal over HTTP', async () => {
     assert.match(page.headers.get('content-security-policy')!, /script-src 'self'/);
     assert.match(await page.text(), /\/app\.js\?v=/);
     assert.equal((await fetch(`${base}/r/../../etc/passwd`)).status, 404);
-    assert.equal((await fetch(`${base}/server.ts`)).status, 404);
+    assert.equal((await fetch(`${base}/server/index.ts`)).status, 404);
+    assert.equal((await fetch(`${base}/web/app.js`)).status, 404);
 
     const ann = await (await post('/api/r/482913/join', { name: 'Ann' })).json();
     const bob = await (await post('/api/r/482913/join', { name: 'Bob' })).json();

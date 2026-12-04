@@ -15,7 +15,7 @@ let base = remote?.replace(/\/$/, '') ?? '';
 let stopServer = () => {};
 if (!remote) {
   process.env.POINTING_TRUST_PROXY = '1'; // so each fake person can have their own address
-  const { start } = await import('../server.ts');
+  const { start } = await import('../server/index.ts');
   const server = start(0, '127.0.0.1');
   await new Promise((ok) => server.once('listening', ok));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

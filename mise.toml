@@ -2,6 +2,6 @@
 node = "26"
 
 [tasks.dev]
-run = "node --watch server.ts"
+run = "node --watch server/index.ts"
 [tasks.test]
 run = "npm test"

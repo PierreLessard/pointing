@@ -1,4 +1,4 @@
-// A room's state and the actions people take in it. Pure: no I/O, no timers. server.ts owns the rest.
+// A room's state and the actions people take in it. Pure: no I/O, no timers. index.ts owns the rest.
 
 /** Presets for a room's cards. The room keeps its own list, which people can edit card by card. */
 export const DECKS: Record<string, string[]> = {
