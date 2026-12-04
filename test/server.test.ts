@@ -128,6 +128,15 @@ test('join, stream, vote and reveal over HTTP', async () => {
     assert.equal((await post('/api/r/111111/act', { type: 'clear' }, ann.token)).status, 404);
     assert.equal((await fetch(`${base}/api/r/482913/events?token=nope`)).status, 404);
     ac.abort();
+
+    // whoever starts a session picks its preset; later joiners can't change it that way
+    const cat = await (await post('/api/r/222222/join', { name: 'Cat', preset: 'tshirt' })).json();
+    await post('/api/r/222222/join', { name: 'Dan', preset: 'large' });
+    const ac2 = new AbortController();
+    const first = await fetch(`${base}/api/r/222222/events?token=${cat.token}`, { signal: ac2.signal });
+    const text = (await first.body!.pipeThrough(new TextDecoderStream()).getReader().read()).value!;
+    assert.equal(JSON.parse(text.split('\n').find((l) => l.startsWith('data: '))!.slice(6)).preset, 'tshirt');
+    ac2.abort();
   } finally {
     server.closeAllConnections();
     server.close();

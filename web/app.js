@@ -66,7 +66,10 @@ function home() {
   $('start').onclick = async () => {
     $('start').disabled = true;
     const r = await post('/api/new', {});
-    if (r.ok) return void (location.href = '/r/' + r.id);
+    if (r.ok) {
+      store(sessionStorage, 'pointing_started', r.id); // our session: it opens with our usual cards
+      return void (location.href = '/r/' + r.id);
+    }
     $('start').disabled = false;
     $('start').textContent = r.error;
   };
@@ -107,7 +110,8 @@ async function submitJoin(e) {
     return state ? render() : show('room');
   }
   $('join-btn').disabled = true;
-  const r = await post(`/api/r/${room}/join`, { name, observer });
+  const preset = store(sessionStorage, 'pointing_started') === room ? store(localStorage, 'pointing_preset') : null;
+  const r = await post(`/api/r/${room}/join`, { name, observer, ...(preset ? { preset } : {}) });
   $('join-btn').disabled = false;
   if (!r.ok) return showJoin(r.error);
   seat(r);
@@ -201,7 +205,10 @@ function setupRoom() {
   $('settings').addEventListener('click', (e) => {
     if (e.target === $('settings')) $('settings').close();
   });
-  $('preset').onchange = () => act({ type: 'preset', name: $('preset').value });
+  $('preset').onchange = () => {
+    store(localStorage, 'pointing_preset', $('preset').value); // the next session we start uses it too
+    act({ type: 'preset', name: $('preset').value });
+  };
   $('add-form').onsubmit = (e) => {
     e.preventDefault();
     addCard($('add-card').value.trim());

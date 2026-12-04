@@ -6,7 +6,7 @@ import type { IncomingMessage, ServerResponse, Server } from 'node:http';
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { brotliCompressSync, gzipSync } from 'node:zlib';
-import { apply, clean, newRoom, snapshot, MAX_NAME, MAX_PEOPLE, ROOM_ID } from './room.ts';
+import { apply, clean, newRoom, snapshot, DECKS, MAX_NAME, MAX_PEOPLE, ROOM_ID } from './room.ts';
 import type { Person, Room } from './room.ts';
 
 const LIMITS = {
@@ -170,6 +170,8 @@ function join(id: string, b: Record<string, unknown>): [number, object] {
   if (!room) {
     if (rooms.size >= LIMITS.rooms) return [503, { error: 'Too many sessions right now. Try again in a bit.' }];
     room = { ...newRoom(), streams: new Set(), queued: false };
+    // Whoever starts the session can bring the card preset they used last.
+    if (typeof b.preset === 'string' && Object.hasOwn(DECKS, b.preset)) room.cards = [...DECKS[b.preset]!];
     rooms.set(id, room);
   }
   if (room.people.size >= MAX_PEOPLE) return [409, { error: `This session is full (${MAX_PEOPLE} people).` }];
