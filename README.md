@@ -16,6 +16,7 @@ I tried to make it as simple as possible so user session are just a random secre
 mise install        # Node 26 (runs the TypeScript directly, no build)
 npm start           # http://127.0.0.1:3000
 npm install && npm test && npm run check   # dev only: tests and the type check
+node test/stress.ts [url]   # ten people on bad networks; with a url, from this one IP
 ```
 
 | Variable | Default | |

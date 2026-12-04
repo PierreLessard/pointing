@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { apply, clean, newRoom, snapshot } from '../room.ts';
 import type { Person } from '../room.ts';
-import { start } from '../server.ts';
+import { limitKey, start } from '../server.ts';
 
 const person = (over: Partial<Person> = {}): Person => ({ id: 'a', name: 'Ann', observer: false, vote: null, online: true, ...over });
 
@@ -12,6 +12,15 @@ test('clean keeps one short line of text', () => {
   assert.equal(clean('x'.repeat(50), 24).length, 24);
   assert.equal(clean('👍🏽👍🏽👍🏽', 2), '👍🏽');
   assert.equal(clean(42, 24), '');
+});
+
+test('limits count a whole IPv6 /64 as one address', () => {
+  assert.equal(limitKey('203.0.113.7'), '203.0.113.7');
+  assert.equal(limitKey('::ffff:203.0.113.7'), '203.0.113.7');
+  assert.equal(limitKey('2001:db8:aa:1::1'), '2001:db8:aa:1::/64');
+  assert.equal(limitKey('2001:0DB8:00aa:0001:ffff:1:2:3'), '2001:db8:aa:1::/64');
+  assert.equal(limitKey('2001:db8::5'), '2001:db8:0:0::/64');
+  assert.equal(limitKey('fe80::1%eth0'), 'fe80:0:0:0::/64');
 });
 
 test('votes stay hidden until shown, and clear resets the round', () => {

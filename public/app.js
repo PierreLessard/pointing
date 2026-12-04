@@ -146,8 +146,10 @@ async function post(url, data, withToken = false) {
   }
 }
 
-async function act(a) {
+async function act(a, tries = 3) {
   const r = await post(`/api/r/${room}/act`, a, true);
+  // Throttled (a busy shared address): try again in a moment rather than lose the vote.
+  if (r.status === 429 && tries > 0) return setTimeout(() => act(a, tries - 1), 600 + Math.random() * 600);
   if (r.status === 404) rejoin();
   else if (!r.ok) status(r.error);
 }

@@ -15,8 +15,9 @@ const LIMITS = {
   streams: 5000, // open event streams
   streamsPerIp: 20,
   body: 2048, // bytes per request
-  burst: 30, // requests per IP before throttling...
-  perSecond: 5, // ...then this many a second
+  // Per IP. A whole office or VPN can share one address, so leave room for many people voting at once.
+  burst: 120, // requests before throttling...
+  perSecond: 20, // ...then this many a second
   buffered: 64 * 1024, // bytes queued for a slow stream before we drop it
 };
 const GRACE_MS = 20_000; // how long a seat waits for its tab to come back (a reload, a flaky network)
@@ -99,8 +100,18 @@ const TRUST_PROXY = process.env.POINTING_TRUST_PROXY === '1';
 function ipOf(req: IncomingMessage): string {
   const fwd = req.headers['x-forwarded-for'];
   // The proxy appends the real client address last; anything before it came from the client.
-  if (TRUST_PROXY && typeof fwd === 'string') return fwd.split(',').at(-1)!.trim();
-  return req.socket.remoteAddress ?? '?';
+  const ip = TRUST_PROXY && typeof fwd === 'string' ? fwd.split(',').at(-1)!.trim() : (req.socket.remoteAddress ?? '?');
+  return limitKey(ip);
+}
+
+/** The address limits are counted against. One IPv6 user usually has a whole /64, so that's the unit. */
+export function limitKey(ip: string): string {
+  if (ip.startsWith('::ffff:')) return ip.slice(7);
+  if (!ip.includes(':')) return ip;
+  const [head = '', tail = ''] = ip.split('%')[0]!.toLowerCase().split('::');
+  const h = head ? head.split(':') : [];
+  const t = tail ? tail.split(':') : [];
+  return [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill('0'), ...t].slice(0, 4).map((x) => x.replace(/^0+(?=.)/, '')).join(':') + '::/64';
 }
 
 async function readBody(req: IncomingMessage): Promise<Record<string, unknown> | null> {
@@ -261,9 +272,10 @@ async function route(req: IncomingMessage, res: ServerResponse) {
 }
 
 export function start(port: number, host: string): Server {
-  const server = createServer((req, res) => {
+  // Check the timeouts below every 5s (Node's default is 30s, which lets a stalled client sit for 40).
+  const server = createServer({ connectionsCheckingInterval: 5000 }, (req, res) => {
     route(req, res).catch((e) => {
-      console.error(e);
+      if (!req.destroyed) console.error(e); // a client hanging up mid-request isn't our error
       if (!res.headersSent) json(res, 500, { error: 'Something went wrong.' });
       else res.destroy();
     });
