@@ -9,12 +9,17 @@ const num = (v) => (v === '½' ? 0.5 : /^\d+(\.\d+)?$/.test(v) ? Number(v) : NaN
 const $ = (id) => document.getElementById(id);
 // A cup of tea in ink, for the "need a break" card.
 const CUP = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5h12.5c0 4.6-2.6 8-6.25 8s-6.25-3.4-6.25-8z"/><path d="M17 12.2c1.9-.4 3 .5 2.8 1.8-.2 1.4-1.6 2.1-3.4 1.7"/><path d="M5.5 21h11"/><path d="M9 3.6c-.8.9.8 1.7 0 2.8M12.6 3c-.8.9.8 1.7 0 2.8"/></svg>';
+// Drawn rather than typed, so it sits dead centre in its circle whatever the font.
+const CROSS = '<svg viewBox="0 0 10 10" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"><path d="M2.8 2.8l4.4 4.4M7.2 2.8l-4.4 4.4"/></svg>';
+/** An icon from one of the constants above (never user input). */
+function icon(svg) {
+  const t = document.createElement('template');
+  t.innerHTML = svg;
+  return t.content.firstChild;
+}
 /** A card's face: the value as text, or the cup. */
 function face(v) {
-  if (v !== '☕') return v;
-  const t = document.createElement('template');
-  t.innerHTML = CUP; // a constant, never user input
-  return t.content.firstChild;
+  return v === '☕' ? icon(CUP) : v;
 }
 /** Builds an element. Text always goes in as text, never as HTML. */
 function h(tag, cls, ...kids) {
@@ -291,7 +296,7 @@ function removeCard(v) {
 function paintSettings() {
   $('preset').value = state.preset;
   const chips = state.cards.map((v) => {
-    const x = h('button', 'chip-x', '×');
+    const x = h('button', 'chip-x', icon(CROSS));
     x.type = 'button';
     x.title = 'Remove';
     x.setAttribute('aria-label', `Remove ${v === '☕' ? 'the break card' : v === '?' ? 'the not-sure card' : v}`);
