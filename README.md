@@ -2,6 +2,9 @@
 
 Pointing poker, at [pointing.plessard.dev](https://pointing.plessard.dev). Nothing is stored and server memory handles sessions and sessions are deleted after last person leaves.
 
+<img width="947" height="641" alt="image" src="https://github.com/user-attachments/assets/ee2d7935-c477-4f03-8921-74649b4601cc" />
+
+
 ## simple as possible
 
 I tried to make it as simple as possible so user session are just a random secret token, kept in `sessionStorage`. Room code in the URL is the only way in
